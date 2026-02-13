@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CHEMES · Libro Mayor · Dashboard (JSONP)</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b1220; --panel:#0f1a2e; --panel2:#0c1628;
+      --muted:#94a3b8; --text:#e5e7eb;
+      --border:rgba(148,163,184,.18);
+      --accent:#a78bfa; --good:#34d399; --warn:#fbbf24; --bad:#fb7185;
+      --shadow:0 12px 24px rgba(0,0,0,.35);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      background:
+        radial-gradient(1200px 800px at 20% 0%, rgba(167,139,250,.20), transparent 50%),
+        radial-gradient(900px 700px at 90% 20%, rgba(34,211,238,.14), transparent 55%),
+        var(--bg);
+      color:var(--text);
+    }
+    .wrap{max-width:1280px;margin:0 auto;padding:22px 18px 40px}
+    header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+    .title{display:grid;gap:6px}
+    .title h1{margin:0;font-size:20px;letter-spacing:-.2px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .badge{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);color:var(--muted);background:rgba(15,26,46,.6)}
+    .badge strong{color:var(--text);font-weight:600}
+    .subtitle{font-size:12px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);background:rgba(15,26,46,.75);padding:6px 10px;border-radius:999px;font-size:12px;color:var(--muted)}
+    .dot{width:8px;height:8px;border-radius:999px;background:var(--warn);box-shadow:0 0 0 3px rgba(251,191,36,.12)}
+    .dot.ok{background:var(--good);box-shadow:0 0 0 3px rgba(52,211,153,.12)}
+    .dot.bad{background:var(--bad);box-shadow:0 0 0 3px rgba(251,113,133,.12)}
+    .top-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+    button,select,input{
+      font-family:inherit;color:var(--text);background:rgba(15,26,46,.75);
+      border:1px solid var(--border);border-radius:12px;padding:10px 12px;outline:none
+    }
+    button{cursor:pointer;font-weight:600}
+    button.primary{background:rgba(167,139,250,.16);border-color:rgba(167,139,250,.35)}
+    button:hover{filter:brightness(1.06)}
+    input::placeholder{color:rgba(148,163,184,.75)}
+    .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+    @media (max-width:980px){.grid{grid-template-columns:1fr}}
+    .panel{
+      background:linear-gradient(180deg,rgba(15,26,46,.90),rgba(12,22,40,.92));
+      border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)
+    }
+    .panel-h{
+      padding:14px 14px 12px;border-bottom:1px solid var(--border);
+      display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap
+    }
+    .panel-h h2{margin:0;font-size:13px;letter-spacing:.2px;color:#cbd5e1;font-weight:700;text-transform:uppercase}
+    .panel-b{padding:14px}
+    .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+    @media (max-width:980px){.kpis{grid-template-columns:repeat(2,1fr)}}
+    .kpi{
+      background:rgba(12,22,40,.65);border:1px solid var(--border);
+      border-radius:14px;padding:12px;display:grid;gap:8px;min-height:86px
+    }
+    .kpi .label{color:var(--muted);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .kpi .value{font-size:18px;font-weight:700;letter-spacing:-.2px}
+    .kpi .sub{color:var(--muted);font-size:12px}
+    .filters{display:grid;gap:10px}
+    .filters-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media (max-width:540px){.filters-row{grid-template-columns:1fr}}
+    .filters .help{color:var(--muted);font-size:12px;line-height:1.35}
+    .tabs{display:flex;flex-wrap:wrap;gap:8px}
+    .tab{
+      padding:8px 10px;border-radius:999px;border:1px solid var(--border);
+      background:rgba(12,22,40,.65);color:var(--muted);font-size:12px;cursor:pointer;user-select:none
+    }
+    .tab.active{background:rgba(167,139,250,.18);border-color:rgba(167,139,250,.38);color:var(--text)}
+    .charts{display:grid;gap:12px;margin-top:12px}
+    .chart-box{padding:12px;background:rgba(12,22,40,.65);border:1px solid var(--border);border-radius:14px}
+    .chart-box h3{margin:0 0 10px;font-size:13px;color:#cbd5e1;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    canvas{width:100%!important;height:280px!important}
+    .table-wrap{overflow:auto;border:1px solid var(--border);border-radius:14px;background:rgba(12,22,40,.55)}
+    table{width:100%;border-collapse:collapse;min-width:700px}
+    th,td{padding:10px;border-bottom:1px solid rgba(148,163,184,.14);text-align:left;font-size:12px;white-space:nowrap}
+    th{position:sticky;top:0;background:rgba(15,26,46,.98);z-index:2;color:#cbd5e1;font-weight:700}
+    tr:hover td{background:rgba(167,139,250,.08)}
+    td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+    .footer{margin-top:18px;color:rgba(148,163,184,.85);font-size:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    code{background:rgba(2,6,23,.45);padding:2px 6px;border-radius:8px;border:1px solid rgba(148,163,184,.18)}
+  
+    /* ===== Vista (Resumen / Cuentas / Top) ===== */
+    .hidden{display:none !important;}
+    .viewtabs{display:flex;gap:10px;flex-wrap:wrap}
+    .vtab{
+      cursor:pointer; user-select:none;
+      padding:8px 12px; border-radius:999px;
+      border:1px solid var(--border);
+      background:rgba(12,22,40,.55);
+      color:var(--muted); font-size:12px; font-weight:600;
+      transition:all .15s ease;
+    }
+    .vtab:hover{transform:translateY(-1px); background:rgba(12,22,40,.75); color:var(--text)}
+    .vtab.active{
+      color:var(--text);
+      border-color:rgba(167,139,250,.55);
+      box-shadow:0 0 0 3px rgba(167,139,250,.15) inset;
+      background:rgba(167,139,250,.10);
+    }
+    .grid.grid-1{grid-template-columns:1fr !important;}
+
+    /* Top list */
+    .toplist{display:grid;gap:10px}
+    .toprow{
+      display:grid;
+      grid-template-columns: 24px 1fr auto;
+      gap:10px;
+      align-items:center;
+      padding:10px 12px;
+      border:1px solid var(--border);
+      background:rgba(12,22,40,.55);
+      border-radius:14px;
+    }
+    .toprank{
+      width:24px;height:24px;border-radius:8px;
+      display:grid;place-items:center;
+      border:1px solid var(--border);
+      color:var(--muted); font-size:12px; font-weight:700;
+      background:rgba(15,26,46,.6);
+    }
+    .topname{font-weight:700;font-size:13px;color:#e2e8f0;line-height:1.2}
+    .topsub{font-size:12px;color:var(--muted);margin-top:2px}
+    .topval{font-variant-numeric:tabular-nums; font-weight:800; font-size:13px}
+
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>
+          CHEMES · Libro Mayor (JSONP)
+          <span class="badge"><strong id="periodLabel">Dashboard</strong></span>
+        </h1>
+        <div class="subtitle">
+          <span class="chip"><span id="statusDot" class="dot"></span><span id="statusText">Conectando…</span></span>
+          <span class="chip">API: <code id="apiCode"></code></span>
+          <span class="chip">File updated: <span id="fileUpdated">—</span></span>
+          <span class="chip">Filas: <span id="rowCount">—</span></span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="primary" id="btnRefresh">Actualizar</button>
+        <button id="btnDownloadXlsx">Descargar Excel (DATA + Tabs)</button>
+      </div>
+    </header>
+
+    <div class="panel" style="margin-bottom:14px;">
+      <div class="panel-h">
+        <h2>Vista y filtros</h2>
+        <div class="tabs" id="tabs"></div>
+      </div>
+      <div class="panel-b">
+        <div class="filters">
+          <div class="filters-row">
+            <div>
+              <div class="muted" style="font-size:12px;margin-bottom:6px;">Sucursal</div>
+              <select id="selSucursal"><option value="">Todas</option></select>
+            </div>
+            <div>
+              <div class="muted" style="font-size:12px;margin-bottom:6px;">Buscar (cuenta / desc)</div>
+              <input id="txtSearch" placeholder="Ej: MERCADO PAGO / QR / TARJETA / VISA…"/>
+            </div>
+          </div>
+
+          <div class="filters-row">
+            <div>
+              <div class="muted" style="font-size:12px;margin-bottom:6px;">Rango fecha (si existe columna Fecha)</div>
+              <div style="display:flex;gap:10px;">
+                <input id="dtFrom" type="date" style="flex:1;"/>
+                <input id="dtTo" type="date" style="flex:1;"/>
+              </div>
+            </div>
+            <div>
+              <div class="muted" style="font-size:12px;margin-bottom:6px;">Orden / Top</div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <select id="selMetric" style="min-width:170px;">
+                  <option value="debe">Top por Debe</option>
+                  <option value="haber">Top por Haber</option>
+                  <option value="neto">Top por Neto</option>
+                  <option value="mov">Top por Movimiento</option>
+                </select>
+                <select id="selTop" style="min-width:120px;">
+                  <option value="10">Top 10</option>
+                  <option value="15">Top 15</option>
+                  <option value="20">Top 20</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="help">
+            Este HTML consume una Web App de Apps Script por JSONP (igual al patrón del documento).
+            Ventaja: el CSV puede quedar PRIVADO en Drive; solo la API se publica.
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="panel" style="margin-bottom:14px;">
+      <div class="panel-h">
+        <h2>Presentación</h2>
+        <div class="viewtabs" id="viewTabs"></div>
+      </div>
+      <div class="panel-b" style="padding:12px 14px;">
+        <div class="muted" style="font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>Elegí la vista para evitar ruido visual (gráficos vs. tabla). Los filtros aplican a todo.</div>
+          <div class="chip">Vista actual: <strong id="viewLabel">—</strong></div>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="grid grid-1" id="mainGrid">
+      <div class="panel" id="panelResumen">
+        <div class="panel-h">
+          <h2>KPIs y gráficos</h2>
+          <div class="chip">Registros (filtrados): <strong id="kpiRows">0</strong></div>
+        </div>
+        <div class="panel-b">
+          <div class="kpis">
+            <div class="kpi">
+              <div class="label">Debe <span class="badge">ARS</span></div>
+              <div class="value" id="kpiDebe">0</div>
+              <div class="sub muted">Suma de Debe (vista)</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Haber <span class="badge">ARS</span></div>
+              <div class="value" id="kpiHaber">0</div>
+              <div class="sub muted">Suma de Haber (vista)</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Neto</div>
+              <div class="value" id="kpiNeto">0</div>
+              <div class="sub muted">Debe − Haber</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Cuentas</div>
+              <div class="value" id="kpiCtas">0</div>
+              <div class="sub muted">Cuentas únicas (vista)</div>
+            </div>
+          </div>
+
+          <div class="charts">
+            <div class="chart-box">
+              <h3>Top cuentas (vista) <span class="muted" id="topCaption">—</span></h3>
+              <canvas id="chartTop"></canvas>
+            </div>
+
+            <div class="chart-box">
+              <h3>Neto por día (si hay Fecha) <span class="muted" id="dateCaption">—</span></h3>
+              <canvas id="chartDaily"></canvas>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="panel hidden" id="panelCuentas">
+        <div class="panel-h">
+          <h2>Tabla (agregado por cuenta)</h2>
+          <div class="chip">Se limita a 500 filas (rendimiento)</div>
+        </div>
+        <div class="panel-b">
+          <div class="table-wrap">
+            <table id="tbl">
+              <thead>
+                <tr>
+                  <th>Cuenta</th>
+                  <th class="num">Debe</th>
+                  <th class="num">Haber</th>
+                  <th class="num">Neto</th>
+                  <th class="num">Mov</th>
+                  <th class="num">Regs</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="footer">
+            <div>Config de agrupación para Excel en <code>GROUP_RULES</code> dentro del HTML.</div>
+            <div id="smallStatus">—</div>
+          </div>
+        </div>
+      </div>
+
+
+      <div class="panel hidden" id="panelTop">
+        <div class="panel-h">
+          <h2>Top 15 (agregado por cuenta)</h2>
+          <div class="chip">Orden según selector “Orden / Top”</div>
+        </div>
+        <div class="panel-b">
+          <div class="toplist" id="topList"></div>
+          <div class="footer" style="margin-top:12px;">
+            <div>Tip: clic en una cuenta para filtrar (se completa el buscador).</div>
+            <div class="muted" id="topHint">—</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+/* =========================
+   CONFIG (IMPORTANTE)
+   ========================= */
+const API_URL = "https://script.google.com/macros/s/AKfycbwDXe9RLyNkOG1Td_A_zGzWnq1lF-cr8p8QFcbKaWX6lberJTj6xgdsr1ej8c90ITYjOQ/exec";  // <-- pegá aquí tu URL /exec
+document.getElementById("apiCode").textContent = API_URL;
+
+/* Reglas para generar pestañas en el Excel (AJUSTAR A TU REALIDAD) */
+const GROUP_RULES = [
+  { tab: "MERCADO",  patterns: ["MERCADO PAGO","MERCADOPAGO","MP ","MP-","PAGO MP"] },
+  { tab: "QR",       patterns: [" QR","QR ","CODIGO QR","Q R"] },
+  { tab: "TARJETAS", patterns: ["TARJ","VISA","MASTERCARD","AMEX","CABAL","NARANJA","CREDITO","DEBITO"] },
+];
+
+/* =========================
+   Helpers
+   ========================= */
+const AMOUNT_SCALE = 1; // Ajuste de escala si el CSV viniera en centavos (0.01) o con 5 decimales ya OK (=1)
+
+function toNum(v){
+  if (v == null) return 0;
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+
+  let s = String(v).trim();
+  if (!s) return 0;
+
+  // Keep digits, separators, minus, parentheses; remove currency symbols/spaces/etc.
+  s = s.replace(/\s+/g, "").replace(/[^\d.,\-()]/g, "");
+
+  // Negative formats: (123) or -123
+  let neg = false;
+  if (s.startsWith("(") && s.endsWith(")")) { neg = true; s = s.slice(1, -1); }
+
+  // Normalize minus (keep only leading - if any)
+  s = s.replace(/(?!^)-/g, "");
+
+  const commaCount = (s.match(/,/g) || []).length;
+  const dotCount   = (s.match(/\./g) || []).length;
+
+  if (commaCount > 0 && dotCount > 0) {
+    // Decimal separator is the rightmost of comma/dot
+    const lastComma = s.lastIndexOf(",");
+    const lastDot   = s.lastIndexOf(".");
+    if (lastComma > lastDot) {
+      // es-AR style: 1.234.567,89  (dots thousands, comma decimal)
+      s = s.replace(/\./g, "").replace(/,/g, ".");
+    } else {
+      // en-US style: 1,234,567.89  (commas thousands, dot decimal)
+      s = s.replace(/,/g, "");
+    }
+  } else if (commaCount > 0) {
+    if (commaCount === 1) {
+      // Treat single comma as decimal even if it has 5-6 decimals (Tango exports like 123,45000)
+      s = s.replace(/,/g, ".");
+    } else {
+      // Multiple commas -> thousands
+      s = s.replace(/,/g, "");
+    }
+  } else if (dotCount > 0) {
+    if (dotCount === 1) {
+      // Ambiguous: dot can be decimal or thousands. If right side looks like decimals (<=6) treat as decimal, else thousands.
+      const parts = s.split(".");
+      const right = parts[1] || "";
+      if (!(right.length >= 1 && right.length <= 6)) s = s.replace(/\./g, "");
+    } else {
+      // Multiple dots: usually thousands. Keep last dot as decimal only if right side looks like decimals (<=6).
+      const last = s.lastIndexOf(".");
+      const right = s.slice(last + 1);
+      const left = s.slice(0, last).replace(/\./g, "");
+      if (right.length >= 1 && right.length <= 6) s = left + "." + right;
+      else s = (left + right);
+    }
+  }
+
+  let n = Number(s);
+  if (!Number.isFinite(n)) return 0;
+
+  if (neg) n = -n;
+  return n * AMOUNT_SCALE;
+}
+
+
+function norm(s){
+  return String(s||"").trim().toUpperCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[\._\-\/\\]+/g," ")
+    .replace(/\s+/g," ");
+}
+
+function fmtMoney(n){
+  try{ return new Intl.NumberFormat("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2}).format(n); }
+  catch(e){ return (Math.round(n*100)/100).toFixed(2); }
+}
+
+function setStatus(kind, text){
+  const dot = document.getElementById("statusDot");
+  dot.classList.remove("ok","bad");
+  if (kind === "ok") dot.classList.add("ok");
+  else if (kind === "bad") dot.classList.add("bad");
+  document.getElementById("statusText").textContent = text;
+  document.getElementById("smallStatus").textContent = text;
+}
+
+function parseDateISO(v){
+  const s = String(v||"").trim();
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10);
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m){
+    const dd = String(m[1]).padStart(2,"0");
+    const mm = String(m[2]).padStart(2,"0");
+    const yyyy = m[3];
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  if (/^\d{8}$/.test(s)) return `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`;
+  return null;
+}
+
+/* =========================
+   JSONP Loader (igual al documento)
+   ========================= */
+function loadJsonp(params = {}){
+  return new Promise((resolve, reject) => {
+    if (!API_URL || API_URL.includes("PEGAR_AQUI")) {
+      reject(new Error("Configurá API_URL con la URL /exec de tu Web App."));
+      return;
+    }
+    const cbName = "cb_" + Date.now() + "_" + Math.random().toString(16).slice(2);
+    const script = document.createElement("script");
+    const qs = new URLSearchParams(Object.assign({}, params, { callback: cbName })).toString();
+    const url = API_URL + (API_URL.includes("?") ? "&" : "?") + qs;
+
+    let done = false;
+    window[cbName] = (payload) => {
+      done = true;
+      cleanup();
+      resolve(payload);
+    };
+
+    function cleanup(){
+      try{ delete window[cbName]; }catch(e){ window[cbName] = undefined; }
+      if (script && script.parentNode) script.parentNode.removeChild(script);
+    }
+
+    script.src = url;
+    script.async = true;
+    script.onerror = () => {
+      if (done) return;
+      cleanup();
+      reject(new Error("No pude cargar la API JSONP. Revisá despliegue 'Anyone' y URL /exec."));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+/* =========================
+   Estado / detección columnas
+   ========================= */
+const TABS = ["DATA","MERCADO","QR","TARJETAS","OTROS"];
+let STATE = {
+  activeTab: "DATA",
+  viewMode: (localStorage.getItem('chemes_view_mode') || 'resumen'),
+  rawRows: [],     // rows as objects (full DATA)
+  viewRows: [],    // rows for active tab
+  cols: null
+};
+
+function detectColsFromHeaders(headers){
+  const hn = headers.map(h => norm(h));
+  const idx = (pred)=>{ for(let i=0;i<hn.length;i++) if(pred(hn[i])) return i; return -1; };
+  return {
+    colDebe: idx(h => h === "DEBE" || h.endsWith(" DEBE")),
+    colHaber: idx(h => h === "HABER" || h.endsWith(" HABER")),
+    colSuc: idx(h => h.includes("SUCURSAL") || (h.includes("SUC") && !h.includes("SUCURSALID"))),
+    colFecha: idx(h => h.startsWith("FECHA")),
+    // Para "Cuenta" buscamos algo tipo DESC_CUENTA / CUENTA / COD_CTA / etc.
+    colCuenta: idx(h => h.includes("DESC") && h.includes("CUENTA")) !== -1 ? idx(h => h.includes("DESC") && h.includes("CUENTA")) :
+              idx(h => h === "CUENTA" || h.includes("COD") && (h.includes("CTA") || h.includes("CUENTA"))),
+  };
+}
+
+function getCuentaText(row){
+  // intentamos varias columnas comunes
+  const keys = Object.keys(row);
+  const candidates = ["DESC_CUENTA","DESC CUENTA","CUENTA","COD_CTA","COD CTA","COD_CUENTA","COD CUENTA","DESC_CTA_ARTICULO"];
+  for (const c of candidates){
+    for (const k of keys) {
+      if (norm(k) === norm(c)) {
+        const v = String(row[k]||"").trim();
+        if (v) return v;
+      }
+    }
+  }
+  // fallback: primera columna que contenga 'CUENTA'
+  for (const k of keys){
+    if (norm(k).includes("CUENTA")) return String(row[k]||"").trim();
+  }
+  return "";
+}
+
+function classifyTab(row){
+  const t = norm(getCuentaText(row));
+  for (const rule of GROUP_RULES){
+    for (const p of rule.patterns){
+      if (t.includes(norm(p))) return rule.tab;
+    }
+  }
+  return "OTROS";
+}
+
+function buildTabRows(){
+  const map = {
+    DATA: STATE.rawRows,
+    MERCADO: [],
+    QR: [],
+    TARJETAS: [],
+    OTROS: []
+  };
+  for (const r of STATE.rawRows){
+    const t = classifyTab(r);
+    map[t].push(r);
+  }
+  return map;
+}
+
+function buildSucursales(rows){
+  const set = new Set();
+  for (const r of rows){
+    const v = r.Sucursal ?? r.SUCURSAL ?? r.sucursal;
+    if (v != null && String(v).trim()) set.add(String(v).trim());
+  }
+  return Array.from(set).sort((a,b)=>a.localeCompare(b,"es"));
+}
+
+/* =========================
+   Render
+   ========================= */
+let chartTop = null;
+let chartDaily = null;
+
+function applyFilters(rows){
+  const selSuc = document.getElementById("selSucursal").value;
+  const q = norm(document.getElementById("txtSearch").value);
+  const from = document.getElementById("dtFrom").value || "";
+  const to = document.getElementById("dtTo").value || "";
+
+  const out = [];
+  for (const r of rows){
+    if (selSuc){
+      const s = String(r.Sucursal ?? r.SUCURSAL ?? "").trim();
+      if (s !== selSuc) continue;
+    }
+    if (q){
+      const t = norm(getCuentaText(r));
+      if (!t.includes(q)) continue;
+    }
+    // fecha opcional
+    const fv = r.Fecha ?? r.FECHA ?? r.FECHA_EMI ?? r.FechaEmision;
+    if ((from || to) && fv != null){
+      const iso = parseDateISO(fv);
+      if (!iso) continue;
+      if (from && iso < from) continue;
+      if (to && iso > to) continue;
+    }
+    out.push(r);
+  }
+  return out;
+}
+
+function aggregateByCuenta(rows){
+  const m = new Map();
+  for (const r of rows){
+    const cuenta = getCuentaText(r) || "(Sin cuenta)";
+    const debe = toNum(r.Debe ?? r.DEBE ?? r.debe);
+    const haber = toNum(r.Haber ?? r.HABER ?? r.haber);
+    const mov = debe + haber;
+
+    if (!m.has(cuenta)) m.set(cuenta,{cuenta,debe:0,haber:0,mov:0,regs:0});
+    const o = m.get(cuenta);
+    o.debe += debe; o.haber += haber; o.mov += mov; o.regs += 1;
+  }
+  return Array.from(m.values()).map(o => ({...o, neto:o.debe - o.haber}));
+}
+
+function calcKpis(agg){
+  let debe=0, haber=0, regs=0;
+  for (const a of agg){debe+=a.debe; haber+=a.haber; regs+=a.regs;}
+  return {debe, haber, neto:debe-haber, cuentas:agg.length, regs};
+}
+
+function sortAgg(agg){
+  const metric = document.getElementById("selMetric").value;
+  const topN = Number(document.getElementById("selTop").value);
+  const val = (a)=> metric==="debe"?a.debe:metric==="haber"?a.haber:metric==="neto"?Math.abs(a.neto):a.mov;
+  const sorted = [...agg].sort((a,b)=>val(b)-val(a));
+  return {top:sorted.slice(0,topN), full:sorted};
+}
+
+function renderKpis(k){
+  document.getElementById("kpiDebe").textContent = fmtMoney(k.debe);
+  document.getElementById("kpiHaber").textContent = fmtMoney(k.haber);
+  document.getElementById("kpiNeto").textContent = fmtMoney(k.neto);
+  document.getElementById("kpiCtas").textContent = String(k.cuentas);
+  document.getElementById("kpiRows").textContent = String(k.regs);
+}
+
+function renderTopChart(topArr){
+  const metric = document.getElementById("selMetric").value;
+  const metricLabel = metric === "debe" ? "Debe" : metric === "haber" ? "Haber" : metric === "neto" ? "Neto (abs)" : "Mov";
+  document.getElementById("topCaption").textContent = metricLabel;
+
+  const labels = topArr.map(x => x.cuenta.length > 28 ? x.cuenta.slice(0,28) + "…" : x.cuenta);
+  const values = topArr.map(x => metric === "debe" ? x.debe : metric === "haber" ? x.haber : metric === "neto" ? Math.abs(x.neto) : x.mov);
+
+  const ctx = document.getElementById("chartTop");
+  if (chartTop) chartTop.destroy();
+  chartTop = new Chart(ctx,{
+    type:"bar",
+    data:{labels, datasets:[{label:metricLabel, data:values}]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:(c)=> `${metricLabel}: ${fmtMoney(c.parsed.y)}`}}},
+      scales:{
+        x:{ticks:{color:"rgba(226,232,240,.85)",maxRotation:0,autoSkip:false}, grid:{color:"rgba(148,163,184,.10)"}},
+        y:{ticks:{color:"rgba(226,232,240,.85)",callback:(v)=> fmtMoney(v)}, grid:{color:"rgba(148,163,184,.10)"}}
+      }
+    }
+  });
+}
+
+function renderDailyChart(rows){
+  // intentamos detectar columna fecha
+  const m = new Map();
+  for (const r of rows){
+    const fv = r.Fecha ?? r.FECHA ?? r.FECHA_EMI ?? r.FechaEmision;
+    const iso = parseDateISO(fv);
+    if (!iso) continue;
+    const neto = toNum(r.Debe ?? r.DEBE ?? r.debe) - toNum(r.Haber ?? r.HABER ?? r.haber);
+    m.set(iso, (m.get(iso)||0) + neto);
+  }
+  const days = Array.from(m.keys()).sort();
+  const vals = days.map(d => m.get(d));
+  document.getElementById("dateCaption").textContent = days.length ? `${days[0]} → ${days[days.length-1]}` : "No hay Fecha / no parseable";
+
+  const ctx = document.getElementById("chartDaily");
+  if (chartDaily) chartDaily.destroy();
+  chartDaily = new Chart(ctx,{
+    type:"line",
+    data:{labels:days, datasets:[{label:"Neto", data:vals, tension:.25, pointRadius:2}]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:(c)=> `Neto: ${fmtMoney(c.parsed.y)}`}}},
+      scales:{
+        x:{ticks:{color:"rgba(226,232,240,.85)"}, grid:{color:"rgba(148,163,184,.10)"}},
+        y:{ticks:{color:"rgba(226,232,240,.85)",callback:(v)=> fmtMoney(v)}, grid:{color:"rgba(148,163,184,.10)"}}
+      }
+    }
+  });
+}
+
+function renderTable(aggFull){
+  const tbody = document.querySelector("#tbl tbody");
+  tbody.innerHTML = "";
+  const maxRows = 500;
+  const slice = aggFull.slice(0, maxRows);
+  for (const a of slice){
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td title="${a.cuenta.replaceAll('"','&quot;')}"> ${a.cuenta}</td>
+      <td class="num">${fmtMoney(a.debe)}</td>
+      <td class="num">${fmtMoney(a.haber)}</td>
+      <td class="num">${fmtMoney(a.neto)}</td>
+      <td class="num">${fmtMoney(a.mov)}</td>
+      <td class="num">${a.regs}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+  if (aggFull.length > maxRows){
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td colspan="6" class="muted">Mostrando ${maxRows} de ${aggFull.length} cuentas.</td>`;
+    tbody.appendChild(tr);
+  }
+
+}
+
+const VIEW_MODES = [
+  { id: "resumen", label: "Resumen" },
+  { id: "cuentas", label: "Cuentas" },
+  { id: "top",     label: "Top 15" }
+];
+
+function renderViewTabs(){
+  const el = document.getElementById("viewTabs");
+  if (!el) return;
+  el.innerHTML = "";
+  for (const v of VIEW_MODES){
+    const b = document.createElement("div");
+    b.className = "vtab" + (v.id === STATE.viewMode ? " active" : "");
+    b.textContent = v.label;
+    b.addEventListener("click", () => {
+      STATE.viewMode = v.id;
+      localStorage.setItem("chemes_view_mode", v.id);
+      document.querySelectorAll("#viewTabs .vtab").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      updateViewVisibility();
+      renderAll();
+    });
+    el.appendChild(b);
+  }
+  updateViewVisibility();
+}
+
+function updateViewVisibility(){
+  const v = STATE.viewMode || "resumen";
+  const lbl = VIEW_MODES.find(x => x.id === v)?.label || v;
+  const lab = document.getElementById("viewLabel");
+  if (lab) lab.textContent = lbl;
+
+  const grid = document.getElementById("mainGrid");
+  if (grid) grid.classList.add("grid-1");
+
+  const pR = document.getElementById("panelResumen");
+  const pC = document.getElementById("panelCuentas");
+  const pT = document.getElementById("panelTop");
+
+  if (pR) pR.classList.toggle("hidden", v !== "resumen");
+  if (pC) pC.classList.toggle("hidden", v !== "cuentas");
+  if (pT) pT.classList.toggle("hidden", v !== "top");
+}
+
+
+function renderTopList(fullAgg, rowCount){
+  const box = document.getElementById("topList");
+  if (!box) return;
+  box.innerHTML = "";
+
+  const metric = (document.getElementById("selMetric")?.value || "debe");
+  const metricLabel =
+    metric === "debe" ? "Debe" :
+    metric === "haber" ? "Haber" :
+    metric === "neto" ? "Neto (abs)" : "Mov (abs)";
+
+  const topN = Number(document.getElementById("selTop")?.value || 15);
+  const slice = fullAgg.slice(0, topN);
+
+  const hint = document.getElementById("topHint");
+  if (hint) hint.textContent = `Filas (filtradas): ${rowCount} · Cuentas: ${fullAgg.length} · Métrica: ${metricLabel}`;
+
+  slice.forEach((a, i) => {
+    const row = document.createElement("div");
+    row.className = "toprow";
+    const val =
+      metric === "debe" ? a.debe :
+      metric === "haber" ? a.haber :
+      metric === "neto" ? Math.abs(a.neto) : a.mov;
+
+    row.innerHTML = `
+      <div class="toprank">${i+1}</div>
+      <div>
+        <div class="topname" title="${a.cuenta.replaceAll('"','&quot;')}">${a.cuenta}</div>
+        <div class="topsub">Debe ${fmtMoney(a.debe)} · Haber ${fmtMoney(a.haber)} · Neto ${fmtMoney(a.neto)} · Regs ${a.regs}</div>
+      </div>
+      <div class="topval">${fmtMoney(val)}</div>
+    `;
+    row.addEventListener("click", () => {
+      const txt = document.getElementById("txtSearch");
+      if (txt){
+        txt.value = a.cuenta;
+        renderAll();
+      }
+    });
+    box.appendChild(row);
+  });
+
+  if (!slice.length){
+    const d = document.createElement("div");
+    d.className = "muted";
+    d.textContent = "Sin datos para mostrar.";
+    box.appendChild(d);
+  }
+}
+
+
+
+function renderTabs(){
+  const el = document.getElementById("tabs");
+  el.innerHTML = "";
+  for (const t of TABS){
+    const b = document.createElement("div");
+    b.className = "tab" + (t === STATE.activeTab ? " active" : "");
+    b.textContent = t;
+    b.addEventListener("click", () => {
+      STATE.activeTab = t;
+      document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      renderAll();
+    });
+    el.appendChild(b);
+  }
+}
+
+function renderAll(){
+  if (!STATE._tabMap) return;
+  const base = STATE._tabMap[STATE.activeTab] || [];
+  const filtered = applyFilters(base);
+  const agg = aggregateByCuenta(filtered);
+  const {top, full} = sortAgg(agg);
+  const k = calcKpis(agg);
+
+  renderKpis(k);
+
+  const v = STATE.viewMode || "resumen";
+
+  if (v === "resumen"){
+    renderTopChart(top);
+    renderDailyChart(filtered);
+  }
+
+  if (v === "cuentas"){
+    renderTable(full);
+  }
+
+  if (v === "top"){
+    renderTopList(full, filtered.length);
+  }
+
+
+  setStatus("ok", `OK · ${STATE.activeTab} · Vista=${STATE.viewMode || "resumen"} · Filas=${filtered.length} · Ctas=${agg.length}`);
+}
+
+/* =========================
+   XLSX download
+   ========================= */
+const NUM_HEADERS = new Set(["Debe","Haber","Saldo"]); // columnas monetarias (ARS)
+
+function rowsToSheet(headers, rows){
+  const numCols = [];
+  headers.forEach((h, i) => { if (NUM_HEADERS.has(h)) numCols.push(i); });
+
+  const aoa = [headers, ...rows.map(r => headers.map(h => {
+    const v = (r && Object.prototype.hasOwnProperty.call(r, h)) ? r[h] : "";
+    if (NUM_HEADERS.has(h)) return toNum(v);   // <-- número real
+    return (v ?? "");
+  }))];
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+  // Formato moneda (Excel aplicará separadores según configuración regional)
+  if (numCols.length && ws["!ref"]) {
+    const range = XLSX.utils.decode_range(ws["!ref"]);
+    for (let r = 1; r <= range.e.r; r++) { // 0 es header
+      for (const c of numCols) {
+        const addr = XLSX.utils.encode_cell({ r, c });
+        const cell = ws[addr];
+        if (!cell) continue;
+        if (cell.t !== "n") continue;
+        cell.z = '$ #,##0.00';
+      }
+    }
+  }
+  return ws;
+}
+
+function downloadXlsx(){
+  if (!STATE._tabMap || !STATE.rawHeaders) return;
+  const wb = XLSX.utils.book_new();
+
+  // DATA completo (sin filtros: respeta "la hoja original")
+  XLSX.utils.book_append_sheet(wb, rowsToSheet(STATE.rawHeaders, STATE.rawRows), "DATA");
+
+  // Tabs generadas por reglas (también sin filtros)
+  for (const t of ["MERCADO","QR","TARJETAS","OTROS"]){
+    const rows = STATE._tabMap[t] || [];
+    XLSX.utils.book_append_sheet(wb, rowsToSheet(STATE.rawHeaders, rows), t);
+  }
+
+  const ts = new Date().toISOString().slice(0,19).replaceAll(":","").replaceAll("-","");
+  XLSX.writeFile(wb, `LibroMayor_${ts}.xlsx`);
+}
+
+/* =========================
+   Init
+   ========================= */
+async function init(){
+  setStatus("warn","Cargando desde API…");
+  renderTabs();
+  renderViewTabs();
+
+  document.getElementById("btnRefresh").onclick = () => init();
+  document.getElementById("btnDownloadXlsx").onclick = () => downloadXlsx();
+
+  ["selSucursal","selMetric","selTop"].forEach(id => document.getElementById(id).onchange = () => renderAll());
+  ["txtSearch","dtFrom","dtTo"].forEach(id => document.getElementById(id).oninput = () => renderAll());
+
+  try{
+    const payload = await loadJsonp({ maxRows: 0 }); // 0 = sin límite
+    const meta = payload.meta || {};
+    document.getElementById("fileUpdated").textContent = meta.fileUpdatedAt || "—";
+    document.getElementById("rowCount").textContent = String(meta.rowCount ?? "—");
+
+    const headers = payload.headers || payload.Header || payload.columns;
+    const rows = payload.rows || payload.data;
+    if (!headers || !rows) throw new Error("La API no devolvió headers/rows. Revisá doGet().");
+
+    // Convertimos rows (array de arrays) => array de objetos
+    const objRows = rows.map(r => {
+      const o = {};
+      for (let i=0;i<headers.length;i++) o[headers[i]] = r[i];
+      // normalizamos keys comunes a conveniencia
+      if (o["Sucursal"] == null && o["SUCURSAL"] != null) o["Sucursal"] = o["SUCURSAL"];
+      if (o["Debe"] == null && o["DEBE"] != null) o["Debe"] = o["DEBE"];
+      if (o["Haber"] == null && o["HABER"] != null) o["Haber"] = o["HABER"];
+      if (o["Fecha"] == null && o["FECHA"] != null) o["Fecha"] = o["FECHA"];
+      return o;
+    });
+
+    STATE.rawHeaders = headers;
+    STATE.rawRows = objRows;
+    STATE._tabMap = buildTabRows();
+
+    // Sucursales del total (DATA)
+    const sucs = buildSucursales(STATE.rawRows);
+    const sel = document.getElementById("selSucursal");
+    sel.innerHTML = `<option value="">Todas</option>` + sucs.map(s => `<option value="${s}">${s}</option>`).join("");
+
+    setStatus("ok","Datos cargados.");
+    renderAll();
+  } catch(e){
+    console.error(e);
+    setStatus("bad", e.message || String(e));
+  }
+}
+init();
+</script>
+
+</body>
+</html>
